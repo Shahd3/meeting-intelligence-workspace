@@ -1,6 +1,7 @@
 import { NavigationIcon } from "./Icons";
 import type { ReactNode } from "react";
 import type { Page } from "../data/types";
+import { longToday } from "../data/format";
 
 const navigation: { page: Page; label: string; symbol: string }[] = [
   { page: "home", label: "Home", symbol: "⌂" },
@@ -26,7 +27,7 @@ export function AppShell({ page, dashboard, onNavigate, onAbout, onSettings, chi
     </aside>
     <main className="content">
       <header className="topbar"><span className="eyebrow">YOUR SPACE TO THINK CLEARLY</span>
-        <div className="topright"><span className="pill date-pill">◷ &nbsp; Saturday, October 10</span><button className="circle" onClick={onSettings} aria-label="Recording preferences">⚙</button><button className="circle" onClick={onAbout} aria-label="About this demo">?</button><span className="avatar sage" aria-hidden="true">SA</span></div>
+        <div className="topright"><span className="pill date-pill">◷ &nbsp; {longToday()}</span><button className="circle" onClick={onSettings} aria-label="Settings" title="Settings">⚙</button><button className="circle" onClick={onAbout} aria-label="About" title="About">?</button><span className="avatar sage" aria-hidden="true">SA</span></div>
       </header>
       <div id="view">{children}</div>
     </main>

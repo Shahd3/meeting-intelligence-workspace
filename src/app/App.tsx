@@ -24,7 +24,7 @@ import { WorkspacesPage } from "../pages/WorkspacesPage";
 
 type Location = { page: Page; meetingId?: number; workspaceId?: number };
 type Dialog = { kind: "about" | "settings" | "create" | "record" } | { kind: "editWorkspace"; workspace: Workspace } | { kind: "editMeeting"; meeting: Meeting } | { kind: "deleteWorkspace" | "deleteMeeting"; id: number };
-const dialogTitles = { settings: "Recording preferences", about: "A thoughtful space to gather.", create: "A new place for your ideas.", record: "Make room for the conversation.", editWorkspace: "Edit workspace", editMeeting: "Edit meeting", deleteWorkspace: "Delete workspace?", deleteMeeting: "Delete meeting?" };
+const dialogTitles = { settings: "Settings", about: "A thoughtful space to gather.", create: "A new place for your ideas.", record: "Make room for the conversation.", editWorkspace: "Edit workspace", editMeeting: "Edit meeting", deleteWorkspace: "Delete workspace?", deleteMeeting: "Delete meeting?" };
 
 export function App() {
   const { meetings, workspaces, completed, recordings, ready, busy, error, run } = useLocalData();
@@ -147,7 +147,7 @@ export function App() {
   return <>
     <AppShell page={location.page} dashboard={dashboard} onNavigate={navigate} onAbout={() => setDialog({ kind: "about" })} onSettings={() => setDialog({ kind: "settings" })}>
       {!ready ? <section className="panel empty" role="status"><h1>{busy ? "Opening your local workspace…" : "Your local workspace is unavailable."}</h1>{!busy && <button className="dark" onClick={() => void run({ kind: "load" })}>Try again</button>}</section>
-        : meeting ? <MeetingDetail recordings={recordings.filter(item => item.meeting_id === meeting.id)} meeting={meeting} workspaces={workspaces} tab={tab} completed={completed} onTab={setTab} onBack={() => setLocation(current => ({ ...current, meetingId: undefined }))} onAssign={project => {
+        : meeting ? <MeetingDetail onSettings={() => setDialog({ kind: "settings" })} recordings={recordings.filter(item => item.meeting_id === meeting.id)} meeting={meeting} workspaces={workspaces} tab={tab} completed={completed} onTab={setTab} onBack={() => setLocation(current => ({ ...current, meetingId: undefined }))} onAssign={project => {
         void updateMeeting({ ...meeting, project });
       }} onEdit={() => setDialog({ kind: "editMeeting", meeting })} onDelete={() => setDialog({ kind: "deleteMeeting", id: meeting.id })} onWorkspace={openWorkspace} onComplete={complete} />
         : workspace ? <WorkspaceDetail workspace={workspace} meetings={meetings.filter(item => item.project === workspace.id)} completed={completed} messages={chats[workspace.id] || []} onEdit={() => setDialog({ kind: "editWorkspace", workspace })} onDelete={() => setDialog({ kind: "deleteWorkspace", id: workspace.id })} onBack={() => navigate("spaces")} onMeeting={openMeeting} onComplete={complete} onAsk={ask} />
@@ -162,9 +162,9 @@ export function App() {
     {desktop.view?.widget_error && <div className="recording-alert" role="alert">{desktop.view.widget_error}</div>}
     {busy && <div className="storage-busy" role="status" aria-live="polite">{ready ? "Saving local data…" : "Loading local data…"}</div>}
     {error && <div className="storage-error" role="alert"><p>{error}</p><button className="pill" disabled={busy} onClick={() => void run({ kind: "load" })}>Reload data</button></div>}
-    {dialog && <Modal title={dialogTitles[dialog.kind]} onClose={close}>
+    {dialog && <Modal title={dialogTitles[dialog.kind]} onClose={close} wide={dialog.kind === "settings"}>
       <fieldset className="dialog-fields" disabled={busy}>
-      {dialog.kind === "settings" && <><RecordingPreferences /><TranscriptionPreferences />{recordings.some(item => item.meeting_id === null || needsRecovery(item)) && <details className="audio-settings"><summary>Recording recovery and retained audio</summary><button className="pill" disabled={recorder.active || recorder.busy} onClick={() => void recover()}>Check recording recovery</button>{recordings.filter(item => item.meeting_id === null || needsRecovery(item)).map(item => <RecordingPlayback key={item.id} recording={item}/>)}</details>}</>}
+      {dialog.kind === "settings" && <><RecordingPreferences /><TranscriptionPreferences />{recordings.some(item => item.meeting_id === null || needsRecovery(item)) && <section className="settings-section"><h3>Recovery</h3><details className="settings-details"><summary>Recording recovery and retained audio</summary><button className="pill" disabled={recorder.active || recorder.busy} onClick={() => void recover()}>Check recording recovery</button>{recordings.filter(item => item.meeting_id === null || needsRecovery(item)).map(item => <RecordingPlayback key={item.id} recording={item}/>)}</details></section>}</>}
       {dialog.kind === "about" && <AboutDemo onClose={close} />}
       {dialog.kind === "create" && <CreateWorkspaceForm onSave={createWorkspace} onClose={close} />}
       {dialog.kind === "editWorkspace" && <CreateWorkspaceForm initial={dialog.workspace} onSave={createWorkspace} onClose={close} />}
