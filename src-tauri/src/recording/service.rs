@@ -385,7 +385,7 @@ fn run(
                     {
                         return Err("Windows returned an audio timestamp outside the recording timeline. Available audio was retained.".into());
                     }
-                    for sample in packet.pcm[skip..].chunks_exact(2) {
+                    for sample in packet.pcm[skip..].as_chunks::<2>().0 {
                         peak = peak.max(
                             i16::from_le_bytes([sample[0], sample[1]]).unsigned_abs() as f32
                                 / 32768.0,

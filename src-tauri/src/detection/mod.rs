@@ -169,26 +169,26 @@ mod tests {
     fn debounce_dismiss_mute_and_reappearance() {
         let mut policy = Policy::default();
         let meeting = observation(Application::Teams, false, true);
-        assert!(policy.observe(&[meeting.clone()]).is_none());
-        assert!(policy.observe(&[meeting.clone()]).is_some());
+        assert!(policy.observe(std::slice::from_ref(&meeting)).is_none());
+        assert!(policy.observe(std::slice::from_ref(&meeting)).is_some());
         policy.dismiss(1);
-        assert!(policy.observe(&[meeting.clone()]).is_none());
+        assert!(policy.observe(std::slice::from_ref(&meeting)).is_none());
         assert!(policy
             .observe(&[observation(Application::Teams, false, false)])
             .is_none());
-        assert!(policy.observe(&[meeting.clone()]).is_none());
+        assert!(policy.observe(std::slice::from_ref(&meeting)).is_none());
         policy.observe(&[]);
-        assert!(policy.observe(&[meeting.clone()]).is_none());
+        assert!(policy.observe(std::slice::from_ref(&meeting)).is_none());
         assert!(policy.observe(&[meeting]).is_some());
     }
     #[test]
     fn disabling_clears_old_detection_state() {
         let mut policy = Policy::default();
         let meeting = observation(Application::Zoom, true, false);
-        policy.observe(&[meeting.clone()]);
+        policy.observe(std::slice::from_ref(&meeting));
         policy.dismiss(1);
         policy.clear();
-        assert!(policy.observe(&[meeting.clone()]).is_none());
+        assert!(policy.observe(std::slice::from_ref(&meeting)).is_none());
         assert!(policy.observe(&[meeting]).is_some());
     }
     #[test]
@@ -216,7 +216,7 @@ mod tests {
     fn manual_capture_suppresses_a_pre_prompt_observation() {
         let mut policy = Policy::default();
         let meeting = observation(Application::Zoom, true, false);
-        assert!(policy.observe(&[meeting.clone()]).is_none());
+        assert!(policy.observe(std::slice::from_ref(&meeting)).is_none());
         policy.suppress_present();
         assert!(policy.observe(&[meeting]).is_none());
     }
