@@ -10,7 +10,7 @@ During active recording, pause, and saving, the window uses a compact 280 × 140
 
 ## Optional detection
 
-Detection is **off by default**. Enable or disable it through the gear button → Recording preferences → Automatic meeting detection. SQLite migration 0003 stores only this boolean preference. While enabled and not recording, a background thread checks every five seconds. Two consecutive qualifying scans are required before a suggestion appears (roughly 5–10 seconds after identification). No microphone stream is opened for detection; WASAPI session enumeration reads activity state and process identity metadata only.
+Detection is **off by default**. Enable or disable it through Settings (gear button) → Recording → Automatic meeting detection. SQLite migration 0003 stores only this boolean preference. While enabled and not recording, a background thread checks every five seconds. Two consecutive qualifying scans are required before a suggestion appears (roughly 5–10 seconds after identification). No microphone stream is opened for detection; WASAPI session enumeration reads activity state and process identity metadata only.
 
 All suggestions are **heuristic**. Confirmed observations such as a visible window or Windows reporting an active microphone session do not confirm meeting attendance, sound, consent, or a particular tab's microphone use.
 
