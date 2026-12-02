@@ -29,5 +29,11 @@ export function SaveMeetingForm({ seconds, workspaces, onSave, onClose, initialT
 }
 
 export function AboutDemo({ onClose }: { onClose: () => void }) {
-  return <><p className="prose">A thoughtful home for Meeting Intelligence Workspace. Explore Home, record a meeting locally in Note Taker, and connect conversations in Workspaces.</p><div className="callout prose">Windows audio capture is real. AI summaries and assistant responses are not implemented; older illustrative notes may remain. Meetings, workspaces, and task completion are saved locally. Assistant conversations last for this session. No meeting data leaves this app.</div><button className="dark" onClick={onClose}>Let’s explore ↗</button></>;
+  return <><p className="prose">Record meetings in Note Taker, get transcripts and evidence-linked notes, and gather related conversations in Workspaces.</p>
+    <ul className="about-list prose">
+      <li><strong>Stored on this computer.</strong> Meetings, audio, transcripts and notes are kept locally.</li>
+      <li><strong>AI you choose.</strong> Transcription and meeting notes use the providers you set up in Settings. Nothing is sent to a remote provider until you authorize it.</li>
+      <li><strong>Workspace assistant is a preview.</strong> Its answers are simulated and last for this session only.</li>
+    </ul>
+    <button className="dark" onClick={onClose}>Let’s explore ↗</button></>;
 }

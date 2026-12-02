@@ -30,3 +30,15 @@ export function meaningfulText(value: unknown): value is string {
  return !/^(?:no|none)(?: explicit| confirmed)? (?:attendees?|participants?|decisions?|action items?|actions?|follow[- ]?ups?|open questions?|unresolved questions?|discussion points?|substantive topics?)(?: (?:were |was |are |have been )?(?:identified|documented|found|mentioned|available|captured|recorded)(?: yet)?)?$/.test(text);
 }
 export function meaningfulPoints(points: Point[] | null | undefined): Point[] { return (points || []).filter(p=>meaningfulText(p?.text)); }
+
+/** Plain-language headline for a stored AI failure. The raw message stays available as detail. */
+export function friendlyIntelligenceError(error: string | null): string {
+ const e = (error || "").toLowerCase();
+ if (/evidence|could not be matched|did not match the meeting intelligence schema|malformed json|no final text|unsupported response/.test(e)) return "The AI's answer didn't line up with what was actually said in the recording, so nothing was saved. Trying again usually works.";
+ if (/api key|access permissions|key is unavailable/.test(e)) return "The AI provider didn't accept the saved key. Update it in Settings → AI processing, then try again.";
+ if (/rate limit/.test(e)) return "The AI provider is rate-limiting requests right now. Wait a minute and try again.";
+ if (/timed out|request failed|temporarily unavailable|unable to read/.test(e)) return "We couldn't reach the AI provider. Check your connection and try again.";
+ if (/model, endpoint|redirect|endpoint|settings are (missing|invalid)|provider changed/.test(e)) return "The AI provider settings need attention. Review them in Settings → AI processing.";
+ if (/budget|context budget|truncated|oversized/.test(e)) return "This meeting is too long for the current AI model to summarize in one go.";
+ return "Something went wrong while writing the meeting notes.";
+}

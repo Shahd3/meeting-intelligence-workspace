@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const dialog = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -33,7 +33,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     };
   }, []);
   return <div className="overlay" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <section className="modal" ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+    <section className={wide ? "modal modal-wide" : "modal"} ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="modal-head"><h2 id={titleId}>{title}</h2><button type="button" className="circle" onClick={onClose} aria-label="Close modal">×</button></div>{children}
     </section>
   </div>;
