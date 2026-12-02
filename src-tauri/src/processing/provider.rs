@@ -184,7 +184,7 @@ impl Audio {
         for group in bytes.chunks(12) {
             let mut sum = 0i32;
             let mut count = 0;
-            for pair in group.chunks_exact(2) {
+            for pair in group.as_chunks::<2>().0 {
                 sum += i16::from_le_bytes([pair[0], pair[1]]) as i32;
                 count += 1;
             }

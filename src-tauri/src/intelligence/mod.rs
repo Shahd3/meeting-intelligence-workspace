@@ -150,12 +150,79 @@ pub fn mutate(db: &mut Connection, request: Request) -> Result<()> {
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(db_error)?;
     match request {
- Request::Generate{transcript_id,revision,authorized,regenerate}=>{let cfg=config(&tx)?; if cfg.engine.revision()!=revision{return Err("Provider settings changed. Review the saved destination.".into())}if !authorized && !automatic(&tx,&cfg.engine)?{return Err("Approve sharing this transcript with the selected provider.".into())}
- let operation=if regenerate{format!("regenerate:{}",uuid::Uuid::new_v4())}else{format!("manual:{transcript_id}:{}",cfg.engine.revision())};enqueue(&tx,&transcript_id,&cfg,&operation)?;},
- Request::Retry{id}=>{if tx.execute("UPDATE intelligence_jobs SET state='queued',stage='waiting',error=NULL,error_category=NULL,next_attempt_at=NULL,updated_at=unixepoch() WHERE id=?1 AND state='failed' AND attempts<5 AND requests<64",[id]).map_err(db_error)?!=1{return Err("Only failed jobs within the retry budget can retry.".into())}},
- Request::CompleteAction{id,done}=>{if tx.execute("UPDATE intelligence_actions SET done=?1 WHERE id=?2",params![done,id]).map_err(db_error)?!=1{return Err("Action item no longer exists.".into())}},
- Request::Attendees{meeting_id,names}=>{if let Some(names)=names {if names.len()>100 || names.iter().any(|n|n.trim().is_empty()||n.chars().count()>150||n.chars().any(char::is_control)){return Err("Enter at most 100 valid attendee names.".into())}let mut cleaned:Vec<_>=names.into_iter().map(|n|n.trim().to_string()).collect();cleaned.sort();cleaned.dedup();tx.execute("INSERT INTO intelligence_attendee_overrides(meeting_id,names) VALUES (?1,?2) ON CONFLICT(meeting_id) DO UPDATE SET names=excluded.names",params![meeting_id,serde_json::to_string(&cleaned).unwrap()]).map_err(db_error)?;}else{tx.execute("DELETE FROM intelligence_attendee_overrides WHERE meeting_id=?1",[meeting_id]).map_err(db_error)?;}}
- };
+        Request::Generate {
+            transcript_id,
+            revision,
+            authorized,
+            regenerate,
+        } => {
+            let cfg = config(&tx)?;
+            if cfg.engine.revision() != revision {
+                return Err("Provider settings changed. Review the saved destination.".into());
+            }
+            if !authorized && !automatic(&tx, &cfg.engine)? {
+                return Err("Approve sharing this transcript with the selected provider.".into());
+            }
+            let operation = if regenerate {
+                format!("regenerate:{}", uuid::Uuid::new_v4())
+            } else {
+                format!("manual:{transcript_id}:{}", cfg.engine.revision())
+            };
+            enqueue(&tx, &transcript_id, &cfg, &operation)?;
+        }
+        Request::Retry { id } => {
+            let updated = tx
+                .execute(
+                    "UPDATE intelligence_jobs SET state='queued', stage='waiting', error=NULL, \
+                     error_category=NULL, next_attempt_at=NULL, updated_at=unixepoch() \
+                     WHERE id=?1 AND state='failed' AND attempts<5 AND requests<64",
+                    [id],
+                )
+                .map_err(db_error)?;
+            if updated != 1 {
+                return Err("Only failed jobs within the retry budget can retry.".into());
+            }
+        }
+        Request::CompleteAction { id, done } => {
+            let updated = tx
+                .execute(
+                    "UPDATE intelligence_actions SET done=?1 WHERE id=?2",
+                    params![done, id],
+                )
+                .map_err(db_error)?;
+            if updated != 1 {
+                return Err("Action item no longer exists.".into());
+            }
+        }
+        Request::Attendees { meeting_id, names } => match names {
+            Some(names) => {
+                let invalid = |n: &String| {
+                    n.trim().is_empty()
+                        || n.chars().count() > 150
+                        || n.chars().any(char::is_control)
+                };
+                if names.len() > 100 || names.iter().any(invalid) {
+                    return Err("Enter at most 100 valid attendee names.".into());
+                }
+                let mut cleaned: Vec<_> = names.into_iter().map(|n| n.trim().to_string()).collect();
+                cleaned.sort();
+                cleaned.dedup();
+                tx.execute(
+                    "INSERT INTO intelligence_attendee_overrides(meeting_id,names) VALUES (?1,?2) \
+                     ON CONFLICT(meeting_id) DO UPDATE SET names=excluded.names",
+                    params![meeting_id, serde_json::to_string(&cleaned).unwrap()],
+                )
+                .map_err(db_error)?;
+            }
+            None => {
+                tx.execute(
+                    "DELETE FROM intelligence_attendee_overrides WHERE meeting_id=?1",
+                    [meeting_id],
+                )
+                .map_err(db_error)?;
+            }
+        },
+    };
     tx.commit().map_err(db_error)
 }
 #[derive(Serialize)]

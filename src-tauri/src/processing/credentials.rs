@@ -21,6 +21,14 @@ pub fn valid_key(key: &str) -> Result<(), String> {
     }
     Ok(())
 }
+/// Serializes Credential Manager access within this process. Concurrent
+/// CredWriteW/CredDeleteW calls from several threads were observed to make a
+/// freshly written credential intermittently unreadable.
+#[cfg(windows)]
+fn vault_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 #[cfg(windows)]
 impl Vault for WindowsVault {
     fn read(&self, id: &str) -> Result<Option<Zeroizing<String>>, String> {
@@ -29,6 +37,7 @@ impl Vault for WindowsVault {
             Win32::{Foundation::ERROR_NOT_FOUND, Security::Credentials::*},
         };
         let name = target(id)?;
+        let _guard = vault_lock();
         let mut pointer = std::ptr::null_mut();
         unsafe {
             if let Err(error) =
@@ -80,6 +89,7 @@ impl Vault for WindowsVault {
             Persist: CRED_PERSIST_LOCAL_MACHINE,
             ..Default::default()
         };
+        let _guard = vault_lock();
         unsafe { CredWriteW(&record, 0) }.map_err(|_| {
             "Windows Credential Manager could not save the key. Settings were not changed.".into()
         })
@@ -90,6 +100,7 @@ impl Vault for WindowsVault {
             Win32::{Foundation::ERROR_NOT_FOUND, Security::Credentials::*},
         };
         let name = target(id)?;
+        let _guard = vault_lock();
         match unsafe { CredDeleteW(PCWSTR(name.as_ptr()), CRED_TYPE_GENERIC, None) } {
             Ok(()) => Ok(()),
             Err(e) if e.code() == ERROR_NOT_FOUND.to_hresult() => Ok(()),

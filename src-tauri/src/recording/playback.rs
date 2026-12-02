@@ -120,12 +120,11 @@ pub fn response(root: &Path, db_path: &Path, request: Request<Vec<u8>>) -> Respo
     }
     let count = end - start + 1;
     let mut bytes = vec![];
-    if request.method() != "HEAD" {
-        if file.seek(SeekFrom::Start(start)).is_err()
-            || file.take(count).read_to_end(&mut bytes).is_err()
-        {
-            return fail(StatusCode::INTERNAL_SERVER_ERROR, "Unable to read audio.");
-        }
+    if request.method() != "HEAD"
+        && (file.seek(SeekFrom::Start(start)).is_err()
+            || file.take(count).read_to_end(&mut bytes).is_err())
+    {
+        return fail(StatusCode::INTERNAL_SERVER_ERROR, "Unable to read audio.");
     }
     let mut builder = Response::builder()
         .status(if range_header.is_some() {

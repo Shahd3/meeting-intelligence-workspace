@@ -2,7 +2,9 @@
 name = "meeting-intelligence-workspace"
 version = "0.1.0"
 description = "Meeting Intelligence Workspace desktop foundation"
+license = "MIT"
 edition = "2021"
+rust-version = "1.88"
 
 [lib]
 name = "meeting_intelligence_workspace_lib"

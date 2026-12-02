@@ -1,77 +1,155 @@
 # Meeting Intelligence Workspace
 
-An independent Windows desktop application using React, TypeScript, Vite, Tauri 2, and Rust. The approved gather UI includes Home, Note Taker, Workspaces, meeting details, and a project assistant. Meetings, workspaces, assignment, and task completion are persisted in local SQLite. Windows microphone and system-audio recording, pause/resume, durable WAV storage, recovery, and playback are implemented. AI processing is not connected; older illustrative notes and the explicitly simulated assistant remain available. Assistant conversations last for the current session.
+[![CI](https://github.com/Shahd3/meeting-intelligence-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/Shahd3/meeting-intelligence-workspace/actions/workflows/ci.yml)
+![Platform](https://img.shields.io/badge/platform-Windows-0078D6)
+![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB)
+![Rust](https://img.shields.io/badge/Rust-backend-B7410E)
+![React](https://img.shields.io/badge/React_19-TypeScript-3178C6)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-## Windows setup
+A local-first Windows desktop app that **records your meetings, transcribes them, and turns them into evidence-linked notes, action items and minutes**, then organizes everything into project workspaces.
 
-Install Node.js 22.12 or newer, Rust with the MSVC toolchain, Microsoft C++ Build Tools (Desktop development with C++ and a Windows SDK), and Microsoft Edge WebView2. See the [official Tauri prerequisites](https://v2.tauri.app/start/prerequisites/). No global npm packages are required.
+Your audio and data stay on your machine. AI providers are bring-your-own (local Whisper or any OpenAI-compatible API), and nothing is sent anywhere unless you explicitly authorize it.
 
-From the repository root:
+<!-- Screenshot: add docs/screenshots/meeting-detail.png and uncomment.
+<p align="center"><img src="docs/screenshots/meeting-detail.png" alt="Meeting details with summary, action items and transcript" width="820"></p>
+-->
+
+## Features
+
+- **Dual-track recording**: captures microphone and system audio (WASAPI loopback) as separate tracks, with pause/resume and a floating always-on-top control widget.
+- **Crash-safe by design**: audio is written progressively. Interrupted recordings are detected and recovered on restart, and the window can't be closed mid-capture by accident.
+- **Meeting detection (opt-in)**: suggests recording when a likely Teams, Zoom or Google Meet call starts. It reads window identity and mic-session metadata only, never audio, and always asks before recording.
+- **Transcription your way**: fully local with `whisper.cpp`, or any OpenAI-compatible transcription API.
+- **Structured meeting intelligence**: summary, decisions, action items (owners and deadlines only when stated verbatim), open questions and attendees. **Every claim cites an exact quote from the transcript**, and output that cites text not in the transcript is rejected.
+- **Long meetings**: transcripts are split into chunks, extracted separately, then merged, with a checkpoint after every stage.
+- **Minutes export**: deterministic Markdown meeting minutes saved to Downloads, with no extra AI call.
+- **Workspaces**: group meetings by project and track tasks across them.
+- **English, Arabic or auto-detected** output language.
+
+## Engineering highlights
+
+| Area | What's done |
+| --- | --- |
+| **Durable job pipeline** | Transcription and generation run as backend-owned SQLite job queues with ownership claims, bounded retries with backoff, `Retry-After` handling, per-stage checkpoints and restart reconciliation. Closing the UI never cancels work, and finished work is not repeated after a retry. |
+| **Strict UI/backend boundary** | React never touches SQL, file paths or secrets. It calls a small set of typed Tauri commands. Sensitive ones (AI settings, upload approval, exports) only accept calls from the main window. |
+| **Secrets handling** | API keys live in Windows Credential Manager (no plaintext fallback), are zeroized after use, and are never logged or serialized. Provider responses that echo the key are rejected. |
+| **Provider safety** | HTTP redirects are refused so credentials and audio can't be forwarded. Responses are size-capped. Each upload needs approval, which is tied to the exact provider configuration that was approved. |
+| **LLM output contract** | A versioned JSON schema plus server-side validation checks every cited segment ID and quote against the stored transcript before anything is saved. |
+| **Data model** | 9 versioned SQLite migrations. Audio is stored as files, never as database blobs. Deleting a meeting never deletes recordings. |
+| **Process** | Architecture Decision Records in [`docs/adr`](docs/adr), feature-branch PRs, and CI running typecheck, build, `rustfmt`, `clippy -D warnings`, and 70+ Rust tests plus frontend tests. |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph UI["React + TypeScript (WebView2)"]
+        Pages[Pages & components]
+        Adapter[Repository adapter]
+    end
+    subgraph Core["Rust core (Tauri 2)"]
+        Cmd[Tauri commands]
+        Rec[WASAPI recorder]
+        Det[Meeting detection]
+        STT[Transcription queue]
+        Gen[Intelligence queue]
+        Vault[Credential Manager vault]
+    end
+    DB[(SQLite)]
+    WAV[/WAV tracks/]
+    Whisper[[whisper.cpp]]
+    API[[OpenAI-compatible APIs]]
+
+    Pages --> Adapter -->|invoke| Cmd
+    Cmd --> Rec --> WAV
+    Rec --> DB
+    Cmd --> DB
+    STT --> Whisper
+    STT --> API
+    Gen --> API
+    STT --> DB
+    Gen --> DB
+    STT -.-> Vault
+    Gen -.-> Vault
+```
+
+See [Architecture](docs/ARCHITECTURE.md) and the [ADRs](docs/adr) for the reasoning behind these choices.
+
+## Getting started
+
+### Prerequisites
+
+- Windows 10/11
+- Node.js 22.12+
+- Rust (stable, MSVC toolchain)
+- Microsoft C++ Build Tools ("Desktop development with C++" plus a Windows SDK)
+- Microsoft Edge WebView2
+
+See the official [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+### Run
 
 ```powershell
-npm install
+npm ci
 npm run desktop:dev
 ```
 
-The desktop command starts Vite and opens the native window. Stop any active recording, close the window, and stop the terminal command with Ctrl+C when finished. Normal window closure is blocked while capture or finalization is active. Forced exit preserves available partial audio for startup recovery. `npm run dev` renders the frontend in a browser, but persistence requires the desktop host and displays a clear unavailable message there. If PowerShell blocks npm.ps1, use `npm.cmd` instead of changing execution policy.
+If PowerShell blocks `npm.ps1`, use `npm.cmd` instead of changing the execution policy. `npm run dev` renders the frontend in a browser only; persistence requires the desktop host.
 
-## Checks and builds
+### First use
+
+1. Create a workspace.
+2. Click **New Recording**, choose audio sources (Windows defaults are recommended), then **Start** and **Stop & Save**.
+3. Open **Recording preferences → AI Processing** to configure transcription (local Whisper or a remote API) and summarization (any chat-completions endpoint). Keys are stored in Windows Credential Manager.
+4. Open the meeting to see the summary, action items and transcript, assign it to a workspace, or **Generate MoM** to export minutes.
+
+Setup guides: [Transcription](docs/TRANSCRIPTION.md) · [AI providers](docs/AI_PROVIDERS.md) · [Meeting intelligence](docs/AI_MEETING_INTELLIGENCE.md) · [Recording](docs/WINDOWS_RECORDING.md) · [Desktop widget & detection](docs/DESKTOP_WIDGET.md)
+
+## Development
 
 ```powershell
-npm run typecheck
-npm run build
-cargo check --manifest-path src-tauri/Cargo.toml
-cargo test --manifest-path src-tauri/Cargo.toml --lib
-cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-npm run desktop:build
+npm run build                                        # typecheck + frontend build
+npm test                                             # frontend tests
+cargo fmt   --manifest-path src-tauri/Cargo.toml -- --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test  --manifest-path src-tauri/Cargo.toml --lib
+npm run desktop:build                                # release executable (no installer)
 ```
 
-Frontend output is written to `dist/`; Rust output is under `src-tauri/target/`. Installer bundling is disabled for this foundation. `desktop:build` builds the desktop executable without creating a release installer. After lockfiles exist, use `npm ci` and add `--locked` to Cargo checks for repeatable dependency resolution.
-
-## Structure
+Rust tests that exercise the credential vault use real, randomly named Windows Credential Manager entries and delete them afterwards.
 
 ```text
-src/
-  app/          Application composition and navigation
-  components/   Shared presentation components
-  pages/        Main views and meeting/workspace details
-  data/         Types, desktop repository adapter, local state, simulations
-  styles/       Approved visual design and responsive CSS
-src-tauri/
-  src/          Rust entry points, SQLite repositories, and recording/ WASAPI service/tests
-  migrations/   Versioned SQLite schema
-  tauri.conf.json
-docs/           Architecture, decisions, and product scope
+src/            React app: pages, components, data adapters, styles
+src-tauri/src/  Rust core: storage, recording, detection, processing (STT), intelligence (LLM)
+src-tauri/migrations/  Versioned SQLite schema
+docs/           Architecture, ADRs, feature docs
+tests/          Frontend unit tests
 ```
 
-React presentation imports no desktop APIs. The dedicated repository adapter invokes a narrow Rust command; the frontend cannot submit SQL or database paths. Local data, environment files, and credential files are ignored; dependency lockfiles belong in source control.
+## Data & privacy
 
-The database starts empty at `%APPDATA%/dev.meetingintelligence.workspace/workspace.sqlite3` (resolved by Tauri). Create a workspace, then start a recording from Home or Note Taker. Each New Recording opens with an empty title and zero timer, unless capture is already active. Optionally enter a title; unnamed recordings use Untitled Meeting until successful AI analysis supplies a title. Manual titles and edits are preserved. Audio Settings lets you enable sources and choose devices (Windows defaults are recommended). Start, pause/resume if needed, then Stop & Save. Successful saving refreshes the meeting list and returns directly to Note Taker. Recovery appears contextually when retained audio needs attention. Review the saved meeting to assign it to a workspace and play each track. Transcription and meeting intelligence depend on separately configured and authorized providers. Audio is stored separately under Tauri app_local_data_dir()/recordings (normally %LOCALAPPDATA%/dev.meetingintelligence.workspace/recordings), never in SQLite. Edit/delete controls are on detail screens. Deleting a workspace unassigns its meetings; no operation deletes recording files. See [Local data implementation](docs/LOCAL_DATA.md) for schema, migration, and persistence details.
+| Data | Location |
+| --- | --- |
+| Database | `%APPDATA%\dev.meetingintelligence.workspace\workspace.sqlite3` |
+| Audio | `%LOCALAPPDATA%\dev.meetingintelligence.workspace\recordings\` |
+| API keys | Windows Credential Manager |
 
-See [Windows recording implementation and limitations](docs/WINDOWS_RECORDING.md) for recovery, audio device requirements, storage size, and manual validation. Captured audio is retained indefinitely; automatic retention and encryption are not implemented. Windows desktop microphone permissions must already allow capture; the app does not change system settings.
+- Recording always requires an explicit user action. Make sure everyone in the meeting has agreed to be recorded.
+- Remote transcription and summarization are separately authorized, and older recordings are never uploaded automatically.
+- Audio is kept indefinitely and is not encrypted at rest. See [Local data](docs/LOCAL_DATA.md).
 
-See [Architecture](docs/ARCHITECTURE.md), [Product scope](docs/PRODUCT_SCOPE.md), and [Durable processing proposal](docs/adr/0002-durable-meeting-processing.md) for the future direction.
+## Status & roadmap
 
-## Floating recording controls and optional meeting suggestions
+This is an actively developed personal project, not a released product.
 
-During capture, a compact draggable widget stays above ordinary desktop windows, including while the main app is minimized. Pause/Resume and Stop & Save control the existing Rust recording session. Saving hides the widget; errors retain access to recovery.
+- [x] Recording, recovery, playback, floating widget, meeting detection
+- [x] Durable local/remote transcription
+- [x] Structured, evidence-linked meeting intelligence and minutes export
+- [ ] **Workspace Q&A across meetings**: the assistant on the workspace page is currently a placeholder simulation
+- [ ] Speaker diarization
+- [ ] Retention policies and encryption at rest
+- [ ] Signed installer
 
-Use the gear button → Recording preferences to opt into local automatic meeting detection (disabled initially). Likely Teams, Zoom, or Google Meet calls can trigger a suggestion. Start Recording opens setup for your title and audio choices; capture always requires your confirmation. Detection reads window identity and existing microphone-session metadata, never microphone audio. See [Desktop widget and detection](docs/DESKTOP_WIDGET.md) for signal limitations, privacy boundaries, and validation.
+## License
 
-### Local transcription
-
-Configure a trusted Windows `whisper-cli.exe` and compatible GGML model through Recording preferences → AI Processing → Transcription → Local Whisper. Recognition is local, requires no Python/cloud account, and runs through a persistent backend queue after recording finalization. Previously finalized recordings receive manual jobs at startup; automatic authorization does not upload older recordings. Jobs, retries, source checkpoints, and timestamped transcripts survive restart; original audio is retained. See [TRANSCRIPTION.md](docs/TRANSCRIPTION.md) for runtime setup, tests, and limitations. Structured notes and action items now follow transcription through the independent generation queue; workspace Q&A remains future work.
-
-### Configurable AI providers
-
-Recording Preferences → AI Processing supports Local Whisper or a user-configured OpenAI-compatible transcription API. Enable and save Automatically transcribe saved recordings to authorize future captures with the selected provider, including remote uploads. Older recordings stay manual; with automatic mode off, Transcribe requires a one-time remote confirmation after clicking. API keys use Windows Credential Manager; transcription and summarization settings/keys are separate. Connection tests are optional, explicit, and disclose possible API charges. Summarization uses a separate authorized chat-completion provider and durable generation worker. See [AI_PROVIDERS.md](docs/AI_PROVIDERS.md) for setup and compatibility.
-
-## AI meeting intelligence
-
-Configure **Recording Preferences → AI Processing → Summarization** with your own chat-completions URL, model and securely saved key. Select output language/JSON mode, review transcript sharing, enable **Automatically generate meeting intelligence**, and save before starting a new recording. Transcription and generation permissions are independent. New authorized transcripts produce structured notes in the background; existing transcripts require explicit Generate. Meeting Details includes source-linked notes, persistent actions, attendee corrections, regeneration, and deterministic Minutes with copy/Markdown export. Original audio, transcripts and user titles are preserved.
-
-See [AI_MEETING_INTELLIGENCE.md](docs/AI_MEETING_INTELLIGENCE.md) for setup, supported limits, privacy boundaries and manual verification. No specific LLM is bundled or assumed.
-
-Additional tests: `node --experimental-strip-types --test tests/intelligence.test.mjs`; Rust generation tests are included in `cargo test --manifest-path src-tauri/Cargo.toml`.
-
-Meeting Details offers Summary, Action Items and Transcript. **Generate MoM** saves professional Markdown minutes directly to Downloads without another AI call or overwriting existing files. Recording recovery/retained audio is available through Recording Preferences and contextual recovery notices.
+[MIT](LICENSE)

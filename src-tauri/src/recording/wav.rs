@@ -29,7 +29,7 @@ impl Wav {
         Ok(writer)
     }
     pub fn append_at(&mut self, target: u64, pcm: &[u8]) -> Result<()> {
-        if pcm.len() as u64 % ALIGN != 0 {
+        if !(pcm.len() as u64).is_multiple_of(ALIGN) {
             return Err("Invalid audio frame alignment.".into());
         }
         let incoming = pcm.len() as u64 / ALIGN;
