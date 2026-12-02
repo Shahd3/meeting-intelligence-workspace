@@ -150,6 +150,22 @@ async fn intelligence_request(
     .map_err(|_| "Unable to update meeting intelligence.")?
 }
 #[tauri::command]
+async fn workspace_assistant(
+    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
+    request: intelligence::AssistantRequest,
+) -> Result<intelligence::AssistantView, String> {
+    if window.label() != "main" {
+        return Err("The workspace assistant belongs to the main window.".into());
+    }
+    let worker = app.state::<Arc<intelligence::Pipeline>>().inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        intelligence::workspace_assistant(&mut storage::open(&worker.database)?, request)
+    })
+    .await
+    .map_err(|_| "The workspace assistant could not finish.")?
+}
+#[tauri::command]
 async fn processing_status(
     app: tauri::AppHandle,
     meeting_id: Option<i64>,
@@ -381,6 +397,7 @@ pub fn run() {
             intelligence_download,
             intelligence_export,
             intelligence_request,
+            workspace_assistant,
             ai_settings_save,
             ai_connection_test,
             processing_rebind,

@@ -645,7 +645,7 @@ fn migration_preserves_old_transcript_without_scheduling_generation() {
         assert_eq!(
             db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            9
+            10
         );
         assert_eq!(
             db.query_row("SELECT count(*) FROM transcript_revisions", [], |r| r
