@@ -20,6 +20,48 @@ pub fn request_with_vault(
     source: &[EvidenceSegment],
     vault: &impl Vault,
 ) -> Result<Notes, Failure> {
+    let schema = contract::schema();
+    let response_format = if cfg.format == "json_schema" {
+        json!({"type":"json_schema","json_schema":{"name":"meeting_intelligence_v1","strict":true,"schema":schema}})
+    } else {
+        json!({"type":"json_object"})
+    };
+    let system = format!(
+        "{INSTRUCTIONS} Output language: {}. Required schema: {}",
+        output_language(cfg),
+        schema
+    );
+    let text = complete(
+        cfg,
+        vault,
+        &system,
+        &input.to_string(),
+        response_format,
+        4096,
+    )?;
+    let notes: Notes = serde_json::from_str(&text).map_err(|_| {
+        Failure::input("Chat output did not match the meeting intelligence schema.")
+    })?;
+    let notes = contract::sanitize(notes, source)?;
+    contract::validate(&notes, source)?;
+    Ok(notes)
+}
+pub(super) fn output_language(cfg: &Config) -> &'static str {
+    match cfg.language.as_str() {
+        "ar" => "Modern Standard Arabic; preserve technical names as needed",
+        "auto" => "match the primary language of the supplied transcript evidence",
+        _ => "English",
+    }
+}
+/// One bounded chat completion against the configured provider; returns the final text.
+pub(super) fn complete(
+    cfg: &Config,
+    vault: &impl Vault,
+    system: &str,
+    user: &str,
+    response_format: Value,
+    max_tokens: u32,
+) -> Result<String, Failure> {
     let Engine::Remote {
         remote: target,
         credential_id: Some(id),
@@ -33,18 +75,7 @@ pub fn request_with_vault(
     let key = vault
         .read(id)?
         .ok_or_else(|| Failure::configuration("The saved summarization key is unavailable."))?;
-    let schema = contract::schema();
-    let response_format = if cfg.format == "json_schema" {
-        json!({"type":"json_schema","json_schema":{"name":"meeting_intelligence_v1","strict":true,"schema":schema}})
-    } else {
-        json!({"type":"json_object"})
-    };
-    let language = match cfg.language.as_str() {
-        "ar" => "Modern Standard Arabic; preserve technical names as needed",
-        "auto" => "match the primary language of the supplied transcript evidence",
-        _ => "English",
-    };
-    let body = json!({"model":target.model,"messages":[{"role":"system","content":format!("{INSTRUCTIONS} Output language: {}. Required schema: {}",language,schema)},{"role":"user","content":input.to_string()}],"response_format":response_format,"max_tokens":4096});
+    let body = json!({"model":target.model,"messages":[{"role":"system","content":system},{"role":"user","content":user}],"response_format":response_format,"max_tokens":max_tokens});
     let url = crate::processing::settings::base_url(&target.base_url)?
         .join("chat/completions")
         .map_err(|_| Failure::configuration("Invalid chat endpoint."))?;
@@ -85,15 +116,10 @@ pub fn request_with_vault(
             "Chat output was truncated, refused, or unsupported; no result was published.",
         ));
     }
-    let text = choice["message"]["content"]
+    choice["message"]["content"]
         .as_str()
-        .ok_or_else(|| Failure::input("Chat output has no final text content."))?;
-    let notes: Notes = serde_json::from_str(text).map_err(|_| {
-        Failure::input("Chat output did not match the meeting intelligence schema.")
-    })?;
-    let notes = contract::sanitize(notes, source)?;
-    contract::validate(&notes, source)?;
-    Ok(notes)
+        .map(str::to_owned)
+        .ok_or_else(|| Failure::input("Chat output has no final text content."))
 }
 pub fn connection_test(cfg: &Config) -> Result<String, String> {
     let source = vec![EvidenceSegment {

@@ -1,4 +1,5 @@
 //! Transcript-only intelligence: durable orchestration independent of capture and UI.
+mod assistant;
 mod chat;
 mod download;
 mod export;
@@ -11,6 +12,9 @@ mod worker;
 use crate::processing::{
     self,
     settings::{self, Engine},
+};
+pub use assistant::{
+    handle as workspace_assistant, Request as AssistantRequest, View as AssistantView,
 };
 pub use chat::connection_test;
 use contract::{EvidenceSegment, Notes};

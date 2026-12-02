@@ -2,7 +2,7 @@
 
 Implemented: local/remote transcription settings and a remote transcription adapter; independent future summarization configuration. Summarization execution remains outside this feature. Reference-product endpoints/models/credentials are unverified and were not accessed or copied.
 
-## Recording Preferences → AI Processing
+## Settings → AI processing
 
 **Transcription:** choose Local Whisper or Remote API. Local keeps the existing configured whisper.cpp executable, GGML model, language, fingerprints, and checkpoint behavior. The last saved local paths are retained when switching to remote. No local API key is needed.
 
@@ -78,7 +78,7 @@ An isolated native Windows profile with a saved local automatic preference was u
 
 Remaining manual verification, using a freshly restarted build:
 
-1. Run `npm run desktop:dev` from this checkout after closing the previous app/dev instance. In Recording Preferences → AI Processing, review the selected provider, enable automatic transcription, and save. Confirm the **Saved preference** reports enabled. For a test without external uploads, use a working local Whisper configuration or an isolated loopback mock provider.
+1. Run `npm run desktop:dev` from this checkout after closing the previous app/dev instance. In Settings → AI processing, review the selected provider, enable automatic transcription, and save. Confirm the **Saved preference** reports enabled. For a test without external uploads, use a working local Whisper configuration or an isolated loopback mock provider.
 2. Start a new recording **after** saving the preference, capture clear known speech, then Stop & Save. Stay on the Note Taker list: verify return to the list and queued/transcribing/completed status without opening details or approving another upload.
 3. Open the completed meeting's Transcript tab. Verify timestamp/source references, no Transcribe or Retry controls, and playable original audio.
 4. Close and restart the app. Verify the transcript and enabled preference persist. Repeatedly reopen details/list; verify the job identity/attempt count does not change and no second job/upload occurs.

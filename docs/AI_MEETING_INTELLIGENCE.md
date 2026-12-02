@@ -4,7 +4,7 @@ Implemented independently in Rust, React, and SQLite. No reference source, promp
 
 ## Setup and authorization
 
-Recording Preferences → AI Processing → Summarization configures a separate OpenAI-compatible API base URL, chat model, and Windows Credential Manager key. Select English, Arabic, or Match transcript and JSON object or strict JSON Schema output. JSON object is the initial gateway compatibility default; all responses still undergo local schema/evidence validation. Strict JSON Schema requires provider support. The endpoint must accept `POST chat/completions`, `messages`, `response_format`, and `max_tokens`. Unsupported parameters fail visibly; no silent model/endpoint fallback exists.
+Settings → AI processing → Meeting notes configures a separate OpenAI-compatible API base URL, chat model, and Windows Credential Manager key. Select English, Arabic, or Match transcript and JSON object or strict JSON Schema output. JSON object is the initial gateway compatibility default; all responses still undergo local schema/evidence validation. Strict JSON Schema requires provider support. The endpoint must accept `POST chat/completions`, `messages`, `response_format`, and `max_tokens`. Unsupported parameters fail visibly; no silent model/endpoint fallback exists.
 
 Enable and save **Automatically generate meeting intelligence** to authorize transcript sharing and bounded retries with that specific configuration revision. This is separate from transcription/audio upload permission. It applies to captures started after saving, not existing transcripts or already registered captures. Provider/key/language/format changes require renewed review. Unchanged settings preserve the revision. Saving credentials alone enables no processing. The synthetic chat test is user-triggered, uses the saved generation format/language, contains no meeting data, and may incur charges.
 
@@ -104,7 +104,7 @@ Meeting Details now has only Summary, Action Items, and Transcript. Summary incl
 
 The readiness indicator requires a completed generation job with a persisted result receipt and no pending/failed transcription or active generation work. Completed transcription no longer displays a ready badge. Polling keeps status current without opening or refreshing details. Automatic generation still registers in the same transaction as successful transcription, with existing provider-revision consent, eligibility watermark, duplicate prevention and worker recovery unchanged.
 
-Generate MoM at the top-right renders persisted intelligence and attendee corrections on the Rust backend. It saves UTF-8 Markdown directly into the current user's Downloads folder with safe descriptive filenames. Atomic create-new file handling allocates a numeric suffix on collisions and never overwrites an existing document. The command rejects pending/failed processing and performs no provider request. The old Save-dialog export command remains available internally for compatibility.
+Download MoM at the top-right renders persisted intelligence, attendee corrections and action-item completion on the Rust backend. It saves a self-contained, printable UTF-8 HTML document (escaped content, no external resources) directly into the current user's Downloads folder with safe descriptive filenames. Atomic create-new file handling allocates a numeric suffix on collisions and never overwrites an existing document. The command rejects pending/failed processing and performs no provider request. The old Save-dialog export command remains available internally for compatibility.
 
 Validation: 69 standard Rust tests passed (one optional real-Whisper test not run in this refinement), including actual STT and generation workers using local mock APIs without details navigation. Readiness/three-section and existing frontend tests passed; native synthetic-profile testing confirmed the three tabs, clean summary, recording icon, and a saved Downloads Markdown file with Arabic, decisions and actions. Filesystem tests cover export collisions and source preservation. Live configured-provider processing, real-device end-to-end recording, small-window/display scaling, and recovery UI on an actual interrupted session remain manual checks. No real data was uploaded. The synthetic Downloads test file was retained for review.
 
@@ -127,3 +127,12 @@ Files changed for this refinement (previous uncommitted workflow changes remain 
 - `src-tauri/src/recording/mod.rs`, `service.rs`, `tests.rs`
 - `src-tauri/src/intelligence/worker.rs`, `tests.rs`, `src-tauri/src/processing/ai_tests.rs`
 - `tests/intelligence.test.mjs`, `README.md`, this document
+
+## Workspace assistant
+
+Each workspace has an assistant that answers questions across its meetings. It runs on the Rust backend (`intelligence/assistant.rs`) through the `workspace_assistant` command, which accepts only main-window calls and supports `history`, `ask`, `clear` and `overview`.
+
+- **Context:** the workspace's selected AI notes (summary, topics, decisions, action items with completion state, open questions, follow-ups, attendees). Sample meetings contribute their stored summary, decisions and actions. Evidence quotes, transcripts and audio are never sent. Meetings are added newest-first up to a 60,000-character budget, and the number of omitted older meetings is reported to the model.
+- **Request:** one chat completion with the configured meeting-notes provider and key, `json_object` output, and the last six messages for follow-ups. Nothing is sent until the user asks a question or requests an overview.
+- **Response:** `{answer, meeting_ids}` (or `{overview, meeting_ids}`). Empty or unreadable replies are rejected, answers are length-capped, and meeting references are filtered to meetings that were actually in the context.
+- **Storage:** migration 0010 adds `workspace_messages` (role, text, referenced meetings), deleted together with its workspace. "Write with AI" stores the generated overview in the workspace's `overview` field.

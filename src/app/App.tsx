@@ -14,8 +14,7 @@ import { RecordingPanel } from "../components/RecordingPanel";
 import { Modal } from "../components/Modal";
 import { useLocalData } from "../data/useLocalData";
 import { EditMeetingForm } from "../components/EditMeetingForm";
-import { simulateAnswer } from "../data/simulation";
-import type { ChatMessage, Color, Meeting, Workspace, MeetingTab, Page } from "../data/types";
+import type { Color, Meeting, Workspace, MeetingTab, Page } from "../data/types";
 import { HomePage } from "../pages/HomePage";
 import { MeetingDetail } from "../pages/MeetingDetail";
 import { NoteTakerPage } from "../pages/NoteTakerPage";
@@ -38,7 +37,6 @@ export function App() {
   const [tab, setTab] = useState<MeetingTab>("Summary");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const [chats, setChats] = useState<Record<number, ChatMessage[]>>({});
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [recordingOpen, setRecordingOpen] = useState(0);
@@ -118,30 +116,23 @@ export function App() {
   const createWorkspace = async (name: string, description: string, color: Color) => {
     const editing = dialog?.kind === "editWorkspace" ? dialog.workspace : null;
     const data = await run({ kind: editing ? "update_workspace" : "create_workspace", workspace: {
-      ...(editing || { id: 0, symbol: "✳", overview: "A new space to collect conversations and build shared understanding.", task: "", owner: "", due: "" }), name, description, color,
+      ...(editing || { id: 0, symbol: "✳", overview: "", task: "", owner: "", due: "" }), name, description, color,
     } });
     if (!data) return;
-    setDialog(null); setChats({});
+    setDialog(null);
     if (!editing) navigate("spaces");
     notify(editing ? "Workspace updated." : "Workspace created. Add your first meeting.");
   };
   const updateMeeting = async (updated: Meeting, titleEdited = false) => {
     if (!await run({ kind: "update_meeting", meeting: updated, title_edited: titleEdited })) return;
-    setDialog(null); setChats({}); notify("Meeting updated.");
+    setDialog(null); notify("Meeting updated.");
   };
   const deleteRecord = async () => {
     if (dialog?.kind !== "deleteWorkspace" && dialog?.kind !== "deleteMeeting") return;
     const kind = dialog.kind === "deleteWorkspace" ? "delete_workspace" : "delete_meeting";
     if (!await run({ kind, id: dialog.id })) return;
-    setDialog(null); setChats({}); navigate(kind === "delete_workspace" ? "spaces" : "notes");
+    setDialog(null); navigate(kind === "delete_workspace" ? "spaces" : "notes");
     notify(kind === "delete_workspace" ? "Workspace deleted. Meetings are now unassigned." : "Meeting deleted.");
-  };
-  const ask = (question: string) => {
-    if (!workspace) return;
-    const scoped = meetings.filter(item => item.project === workspace.id);
-    const user: ChatMessage = { id: nextId(), user: true, text: question, meetingIds: [] };
-    const answer: ChatMessage = { id: nextId(), user: false, text: simulateAnswer(question, workspace, scoped, completed), meetingIds: scoped.some(item => item.recorded) ? [] : scoped.slice(0, 2).map(item => item.id) };
-    setChats(current => ({ ...current, [workspace.id]: [...(current[workspace.id] || []), user, answer] }));
   };
 
   return <>
@@ -150,7 +141,7 @@ export function App() {
         : meeting ? <MeetingDetail onSettings={() => setDialog({ kind: "settings" })} recordings={recordings.filter(item => item.meeting_id === meeting.id)} meeting={meeting} workspaces={workspaces} tab={tab} completed={completed} onTab={setTab} onBack={() => setLocation(current => ({ ...current, meetingId: undefined }))} onAssign={project => {
         void updateMeeting({ ...meeting, project });
       }} onEdit={() => setDialog({ kind: "editMeeting", meeting })} onDelete={() => setDialog({ kind: "deleteMeeting", id: meeting.id })} onWorkspace={openWorkspace} onComplete={complete} />
-        : workspace ? <WorkspaceDetail workspace={workspace} meetings={meetings.filter(item => item.project === workspace.id)} completed={completed} messages={chats[workspace.id] || []} onEdit={() => setDialog({ kind: "editWorkspace", workspace })} onDelete={() => setDialog({ kind: "deleteWorkspace", id: workspace.id })} onBack={() => navigate("spaces")} onMeeting={openMeeting} onComplete={complete} onAsk={ask} />
+        : workspace ? <WorkspaceDetail workspace={workspace} meetings={meetings.filter(item => item.project === workspace.id)} unassigned={meetings.filter(item => !item.project)} completed={completed} onAddMeeting={id => { const target = meetings.find(item => item.id === id); if (target) void updateMeeting({ ...target, project: workspace.id }); }} onRefresh={() => void run({ kind: "load" })} onSettings={() => setDialog({ kind: "settings" })} onEdit={() => setDialog({ kind: "editWorkspace", workspace })} onDelete={() => setDialog({ kind: "deleteWorkspace", id: workspace.id })} onBack={() => navigate("spaces")} onMeeting={openMeeting} onComplete={complete} />
           : location.page === "home" ? <HomePage meetings={meetings} workspaces={workspaces} completed={completed} onComplete={complete} onRecord={record} onMeeting={openMeeting} onWorkspace={openWorkspace} onNavigate={navigate} />
             : location.page === "notes" ? <NoteTakerPage meetings={meetings} workspaces={workspaces} query={query} filter={filter} onQuery={setQuery} onFilter={setFilter} onRecord={record} onMeeting={openMeeting} />
               : <WorkspacesPage meetings={meetings} workspaces={workspaces} onCreate={() => setDialog({ kind: "create" })} onWorkspace={openWorkspace} />}

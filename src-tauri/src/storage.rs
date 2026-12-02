@@ -89,7 +89,7 @@ pub fn open(path: &Path) -> Result<Connection> {
     let version: i64 = tx
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .map_err(db_error)?;
-    if version > 9 {
+    if version > 10 {
         return Err("This database requires a newer application version.".into());
     }
     if version == 0 {
@@ -126,6 +126,10 @@ pub fn open(path: &Path) -> Result<Connection> {
     }
     if version < 9 {
         tx.execute_batch(include_str!("../migrations/0009.sql"))
+            .map_err(db_error)?;
+    }
+    if version < 10 {
+        tx.execute_batch(include_str!("../migrations/0010.sql"))
             .map_err(db_error)?;
     }
     crate::intelligence::backfill(&tx)?;

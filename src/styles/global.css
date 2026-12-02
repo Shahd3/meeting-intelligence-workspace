@@ -1661,3 +1661,23 @@ body.widget-window { background: var(--cream); overflow: hidden; }
 @media (max-width: 900px) { .notes-grid { grid-template-columns: 1fr; } .notes-side { padding-top: 0; } }
 .notes-grid.single { grid-template-columns: 1fr; }
 .notes-none { font-size: 13px; margin-top: 4px; }
+
+/* Workspace: overview refresh, adding meetings, live assistant states. */
+.overview-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.overview-head .pill { flex: 0 0 auto; margin-top: 4px; }
+.workspace-purpose { margin: 0 0 6px; font-size: 13px; }
+.inline-notice.error { background: #f6dcd9; color: #934744; margin-top: 10px; }
+.add-meeting { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.add-meeting .select { flex: 1; min-width: 0; }
+.bubble-text { white-space: pre-line; }
+.bubble.notice { background: var(--field); border: 1px dashed var(--line); }
+.bubble.notice p { margin: 0 0 10px; }
+.bubble.error { background: #f6dcd9; color: #934744; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.bubble.thinking { color: var(--muted); display: flex; align-items: center; gap: 10px; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: dot-pulse 1.2s infinite ease-in-out; }
+.dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot-pulse { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dots i { animation: none; opacity: .6; } }
+.assistant-clear { font-size: inherit; padding: 0; }
+.suggestions button:disabled, .chat input:disabled { opacity: .55; cursor: not-allowed; }
